@@ -1,5 +1,6 @@
-"""One collector run: 100대 명산 list (+ POI, 명산등산로, 산정보) -> checks ->
-overrides -> data/mountains.json.
+"""One collector run: 100대 명산 list (+ POI, 명산등산로, 산정보, and the
+100대명산플러스 list as the `plus` set) -> checks -> overrides ->
+data/mountains.json.
 
 Usage (from the repository root):
     python3 -m collector.collect [--commit-message-file PATH] [--notice-file PATH]
@@ -8,7 +9,8 @@ Exit codes: 0 written (warnings possible), 1 aborted by a run guard (nothing
 written), 2 configuration error (no key, broken overrides file), 3 the
 mountain list call failed (nothing written), 4 unexpected.
 A failed POI / 명산등산로 / 산정보 call is a warning: the run goes on and keeps
-the previous text of each mountain.
+the previous text of each mountain. A failed or shrunken plus list keeps the
+previous plus items (collector/plus.py); the 20% rules count the 100 only.
 The key comes from DATA_GO_KR_SERVICE_KEY, else ~/.secrets/datagokr/service_key;
 it is never printed or written.
 """
@@ -26,13 +28,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Dict, List, Mapping, Optional, Sequence, TextIO, Tuple, TypeVar
 
-from . import guard
+from . import guard, plus
 from .config import KEY_ENV, KEY_FILE, KST, MNT, OVERRIDES_PATH, POI, SOURCES, TOP100, TRAIL, Source
 from .diff import Diff, compare
 from .errors import CallFailed, ConfigError, RunAborted
 from .http_client import ApiClient, Transport, UrllibTransport
 from .merge import Reuse, build_item, join_info, join_trail, labels, mountain_id, override_warnings, poi_warnings
-from .output import Document, Previous, document, load_previous, write
+from .output import Document, Previous, document, load_previous, source_entry, write
 from .overrides import Override, load_overrides
 from .pages import fetch_all
 from .records import (
@@ -76,6 +78,7 @@ class Fetched:
     pois: Optional[Tuple[Poi, ...]]
     trail: Optional[Tuple[TrailInfo, ...]]
     info: Optional[Tuple[MountainInfo, ...]]
+    plus: Optional[plus.PlusFetch] = None
 
     @property
     def failed(self) -> Tuple[str, ...]:
@@ -88,6 +91,8 @@ class Built:
     data: Document
     diff: Diff
     total: int
+    plus_total: int
+    failed: Tuple[str, ...]
     overridden: int
     joined_trail: int
     joined_info: int
@@ -183,24 +188,18 @@ def fetch_sources(client: ApiClient, log: Log) -> Fetched:
         pois=fetch_optional(client, POI, parse_poi, log),
         trail=fetch_optional(client, TRAIL, parse_trail_info, log),
         info=fetch_optional(client, MNT, parse_mountain_info, log),
+        plus=plus.fetch(client, log),
     )
-
-
-def _source_entry(source: Source, count: int, generated_at: str, extracted: Optional[str] = None) -> Document:
-    entry: Document = {"id": source.id, "name": source.name, "url": source.page, "count": count, "fetchedAt": generated_at}
-    if extracted:
-        entry["extractedAt"] = extracted
-    return entry
 
 
 def sources_list(fetched: Fetched, previous: Previous, generated_at: str) -> List[Document]:
     """This run's sources; a failed one keeps its previous entry (older
     `fetchedAt`), so the app can show when that text was last refreshed."""
     extracted = Counter(m.extracted for m in fetched.mountains).most_common(1)
-    entries = [_source_entry(TOP100, len(fetched.mountains), generated_at, extracted[0][0] if extracted else None)]
+    entries = [source_entry(TOP100, len(fetched.mountains), generated_at, extracted[0][0] if extracted else None)]
     for source, rows in ((POI, fetched.pois), (TRAIL, fetched.trail), (MNT, fetched.info)):
         if rows is not None:
-            entries.append(_source_entry(source, len(rows), generated_at))
+            entries.append(source_entry(source, len(rows), generated_at))
         elif source.id in previous.sources:
             entries.append(previous.sources[source.id])
     return entries
@@ -224,7 +223,10 @@ def build_outputs(fetched: Fetched, previous: Previous, overrides: Mapping[str, 
         )
         for m in mountains
     ]
-    warnings = override_warnings(mountains, overrides)
+    extra = plus.resolve(fetched.plus, previous, [m.name for m in mountains], overrides, generated_at)
+    items += extra.items
+    sources = sources_list(fetched, previous, generated_at) + ([extra.source] if extra.source else [])
+    warnings = override_warnings(mountains, overrides) + list(extra.warnings)
     no_poi = 0
     if fetched.pois is not None:
         poi_lines, no_poi = poi_warnings(mountains, overrides, fetched.pois)
@@ -232,9 +234,11 @@ def build_outputs(fetched: Fetched, previous: Previous, overrides: Mapping[str, 
     if fetched.trail is not None:
         warnings += [f"kfsTrail: no row for {mountain_id(m)} ({m.source_name})" for m in mountains if mountain_id(m) not in trail_by_id]
     return Built(
-        data=document(generated_at, sources_list(fetched, previous, generated_at), items),
+        data=document(generated_at, sources, items),
         diff=compare(previous.items, items),
         total=len(items),
+        plus_total=len(extra.items),
+        failed=fetched.failed + ((plus.PLUS.id,) if extra.failed else ()),
         overridden=sum(1 for item in items if item["stampSource"] == "override"),
         joined_trail=len(trail_by_id),
         joined_info=len(info_by_id),
@@ -246,11 +250,13 @@ def build_outputs(fetched: Fetched, previous: Previous, overrides: Mapping[str, 
 def success_notice(built: Built, fetched: Fetched, size: int) -> str:
     lines = [
         f"✅ {NOTICE_TITLE}",
-        f"산 {built.total} · 검증 탈락 {fetched.invalid} · 도장 지점 보정 {built.overridden} · {size / 1024:.0f}KB",
+        f"산 {built.total - built.plus_total}"
+        + (f" · 플러스 {built.plus_total}" if built.plus_total else "")
+        + f" · 검증 탈락 {fetched.invalid} · 도장 지점 보정 {built.overridden} · {size / 1024:.0f}KB",
         built.diff.counts_text(),
     ]
-    if fetched.failed:
-        lines.append("⚠ 실패한 원천 (이전 글 유지): " + ", ".join(fetched.failed))
+    if built.failed:
+        lines.append("⚠ 실패한 원천 (이전 글 유지): " + ", ".join(built.failed))
     if built.warnings:
         lines.append(f"⚠ 경고 {len(built.warnings)}")
         lines.extend("- " + w for w in built.warnings[:WARNING_LIMIT])
@@ -276,15 +282,15 @@ def collect_once(
         log(f"warning: {previous.warning}")
     fetched = fetch_sources(ApiClient(transport, key, sleep), log)
     guard.check_invalid(fetched.raw_count, fetched.invalid)
-    guard.check_drop(len(previous.items), len(fetched.mountains))
+    guard.check_drop(sum(1 for i in previous.items.values() if i.get("set", "top100") == "top100"), len(fetched.mountains))
     built = build_outputs(fetched, previous, overrides, generated_at)
     size = write(options.repo, built.data)
     for warning in built.warnings:
         log(f"warning: {warning}")
     log(
-        f"summary: items={built.total} invalid={fetched.invalid} overridden={built.overridden} "
+        f"summary: items={built.total - built.plus_total} plus={built.plus_total} invalid={fetched.invalid} overridden={built.overridden} "
         f"joinedTrail={built.joined_trail} joinedInfo={built.joined_info} noPoi={built.no_poi} "
-        f"failed={','.join(fetched.failed) or '-'} bytes={size} {built.diff.counts_text()}"
+        f"failed={','.join(built.failed) or '-'} bytes={size} {built.diff.counts_text()}"
     )
     return built.diff.commit_message(built.total, built.overridden), success_notice(built, fetched, size)
 

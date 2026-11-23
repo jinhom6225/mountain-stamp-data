@@ -79,7 +79,7 @@ def join_info(
     return joined
 
 
-def _region(address: str) -> Optional[str]:
+def region_of(address: str) -> Optional[str]:
     """"경상남도 산청군ㆍ하동군, …" -> "산청"."""
     parts = address.replace(",", " ").split()
     if len(parts) < 2:
@@ -97,7 +97,7 @@ def labels(mountains: Sequence[ListMountain]) -> Dict[str, str]:
     result: Dict[str, str] = {}
     for m in mountains:
         label = first[mountain_id(m)]
-        region = _region(m.address)
+        region = region_of(m.address)
         if counts[label] > 1 and not m.qualifier and region:
             label = f"{m.name} ({region})"
         result[mountain_id(m)] = label
@@ -110,12 +110,15 @@ def stamp_points(mountain: ListMountain, override: Optional[Override]) -> Tuple[
     return (StampPoint(mountain.lat, mountain.lng, LIST_POINT_NAME),), "list"
 
 
-def override_warnings(mountains: Sequence[ListMountain], overrides: Mapping[str, Override]) -> List[str]:
+def override_warnings(mountains: Sequence[ListMountain], overrides: Mapping[str, Override], prefix: str = "m-") -> List[str]:
     """Typos in the hand file: unknown ids, other names, far moves without
-    `farFromSource`."""
-    by_id = {mountain_id(m): m for m in mountains}
+    `farFromSource`. Only entries of this list's id [prefix] are checked
+    (`m-` the 100 mountains, `p-` 100대명산플러스)."""
+    by_id = {f"{prefix}{m.frtrl_id}": m for m in mountains}
     warnings: List[str] = []
     for entry_id, override in sorted(overrides.items()):
+        if not entry_id.startswith(prefix):
+            continue
         mountain = by_id.get(entry_id)
         if mountain is None:
             warnings.append(f"override {entry_id}: no such mountain in the list")
@@ -176,6 +179,9 @@ def build_item(
     info: Optional[MountainInfo],
     previous: Optional[Mapping[str, Any]],
     reuse: Reuse = Reuse(),
+    *,
+    item_id: Optional[str] = None,
+    set_name: str = SET_TOP100,
 ) -> Document:
     points, source = stamp_points(mountain, override)
     texts = {
@@ -193,8 +199,8 @@ def build_item(
     if updated is None and reuse.updated and previous and isinstance(previous.get("updated"), str):
         updated = previous["updated"]
     return {
-        "id": mountain_id(mountain),
-        "set": SET_TOP100,
+        "id": item_id or mountain_id(mountain),
+        "set": set_name,
         "name": mountain.name,
         "label": label,
         "sido": mountain.sido,

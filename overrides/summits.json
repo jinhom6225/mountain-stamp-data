@@ -1,5 +1,5 @@
 {
-  "_readme": "손 보정: 산 id(m-<frtrlId>) → 도장 지점. stamp[0]이 기본 지점, 나머지는 대체 지점. 좌표는 한국등산트레킹지원센터 봉우리POI(15097953) 값의 평균(소수 5자리). 봉우리 POI에 그 산의 등산 정상이 없을 때(변산·천성산)는 OpenStreetMap natural=peak 노드 좌표(evidence.osmNodes, 소수 5자리, © OpenStreetMap contributors, ODbL)를 쓰고, Wikidata(CC0) 좌표는 같은 이름 봉우리 항목이 OSM 노드 50m 안일 때만 쓰기로 하고 대조 거리를 evidence.wikidataCrossCheck에 적음. 원천 좌표에서 2km 넘게 옮길 때는 farFromSource=true를 적어야 경고가 나지 않음. keepSource=true(stamp 없음)는 '원천 좌표를 확인했고 그대로 씀' — 매주 POI 대조 경고에서 뺌. 근거는 research.md 사실 정정 2026-11-09 · §16-3.",
+  "_readme": "손 보정: 산 id(m-<frtrlId> 100대 명산, p-<frtrlId> 100대명산플러스) → 도장 지점. stamp[0]이 기본 지점, 나머지는 대체 지점. 좌표는 한국등산트레킹지원센터 봉우리POI(15097953) 값의 평균(소수 5자리). 봉우리 POI에 그 산의 등산 정상이 없을 때(변산·천성산, 봉우리 POI가 없는 플러스 산 복주산)는 OpenStreetMap natural=peak 노드 좌표(evidence.osmNodes, 소수 5자리, © OpenStreetMap contributors, ODbL)를 쓰고, Wikidata(CC0) 좌표는 같은 이름 봉우리 항목이 OSM 노드 50m 안일 때만 쓰기로 하고 대조 거리를 evidence.wikidataCrossCheck에 적음. 원천 좌표에서 2km 넘게 옮길 때는 farFromSource=true를 적어야 경고가 나지 않음. keepSource=true(stamp 없음)는 '원천 좌표를 확인했고 그대로 씀' — 매주 POI 대조 경고에서 뺌. 근거는 research.md 사실 정정 2026-11-09 · §16-3.",
   "schemaVersion": 1,
   "items": {
     "m-0000000006": {
@@ -599,6 +599,75 @@
         ],
         "crossCheck": "OSM 황석산 1192.5m (확인용, 좌표 출처 아님)",
         "checked": "2026-11-09"
+      }
+    },
+    "p-9930000027": {
+      "name": "대덕산",
+      "stamp": [
+        {
+          "lat": 37.24074,
+          "lng": 128.92946,
+          "name": "대덕산 정상"
+        }
+      ],
+      "farFromSource": true,
+      "note": "플러스 원천 좌표는 금대봉(1,418m) 남동쪽 약 490m 자리 — 대덕산 정상(1,307m, 원천 높이 1,310.3m)에서 약 3.4km라 도장 구역 3km 밖. Wikidata 대덕산 항목 좌표가 OSM 대덕산 봉우리에서 16m라 Wikidata(CC0) 좌표를 씀",
+      "evidence": {
+        "sourceLatLng": [
+          37.213622,
+          128.910948
+        ],
+        "distanceM": 3432,
+        "wikidataCrossCheck": [
+          {
+            "point": "대덕산",
+            "qid": "Q27267550",
+            "lat": 37.24074,
+            "lng": 128.92946,
+            "distanceM": 16,
+            "result": "OSM 노드 50m 안 — Wikidata 좌표 사용"
+          }
+        ],
+        "crossCheck": "OSM 대덕산 node 1871881032 (37.240742, 128.92964, ele 1307.1, 확인용 — 좌표 출처 아님) · 원천 좌표 근처 OSM 금대봉 node 7972716197 (1418.1m, 490m)",
+        "checked": "2026-11-24"
+      }
+    },
+    "p-9930000050": {
+      "name": "복주산",
+      "stamp": [
+        {
+          "lat": 38.1302,
+          "lng": 127.49231,
+          "name": "복주산 정상"
+        }
+      ],
+      "farFromSource": true,
+      "note": "플러스 원천 좌표는 복계산(1,057m) 정상(OSM 복계산 31m) — 복주산 정상(1,152m, 원천 높이 1,152.1m)에서 약 8.3km 북쪽의 다른 산. Wikidata 복주산 항목 좌표는 OSM 봉우리에서 756m라 쓰지 않고 OSM 노드 좌표를 씀",
+      "evidence": {
+        "sourceLatLng": [
+          38.2040833333,
+          127.5027277778
+        ],
+        "distanceM": 8266,
+        "osmNodes": [
+          {
+            "id": 5281573420,
+            "name": "복주산",
+            "lat": 38.1301983,
+            "lng": 127.4923135,
+            "ele": "1152.8"
+          }
+        ],
+        "wikidataCrossCheck": [
+          {
+            "point": "복주산",
+            "qid": "Q4938787",
+            "distanceM": 756,
+            "result": "50m 넘음 — OSM 사용"
+          }
+        ],
+        "crossCheck": "OSM 복주산 natural=peak (좌표 출처, ODbL) · 원천 좌표 자리 OSM 복계산 node 7972724260 (1057m, 31m) · Wikidata 대조",
+        "checked": "2026-11-24"
       }
     }
   }

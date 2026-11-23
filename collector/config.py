@@ -78,9 +78,9 @@ MNT: Final = Source(
     page="https://www.data.go.kr/data/15058662/openapi.do",
 )
 
-# 15125128 (plus) answered only timeouts on 2026-11-09; it stays off until a
-# real list is saved as a fixture (research.md 사실 정정 2026-11-09, D9 → 1.1).
-SOURCES: Final[Mapping[str, bool]] = {"ktc": True, "ktcPoi": True, "kfsTrail": True, "kfsMnt": True, "ktcPlus": False}
+# 15125128 (plus) answered only timeouts on 2026-11-09; the 2026-11-24 real
+# list (fixture ktc_plus_list.json, 100 mountains) turned it on (app D46).
+SOURCES: Final[Mapping[str, bool]] = {"ktc": True, "ktcPoi": True, "kfsTrail": True, "kfsMnt": True, "ktcPlus": True}
 
 JSON_SUCCESS: Final = "0"
 XML_SUCCESS: Final = "00"

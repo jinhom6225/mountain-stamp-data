@@ -56,6 +56,10 @@ def real_list() -> List[dict]:
     return _json_rows("ktc_top100_list.json")
 
 
+def real_plus() -> List[dict]:
+    return _json_rows("ktc_plus_list.json")
+
+
 def real_pois() -> List[dict]:
     return _json_rows("ktc_peak_poi_peak_p1.json")
 
@@ -91,17 +95,24 @@ ENDPOINTS = {
     "/B553662/peakPoiInfoService/getPeakPoiInfoList": "poi",
     "/1400000/cultureInfoService/gdTrailInfoOpenAPI": "trail",
     "/1400000/service/cultureInfoService2/mntInfoOpenAPI2": "info",
+    "/B553662/top100FamtPlusListBasiInfoService/getTop100FamtPlusListBasiInfoList": "plus",
 }
 
 
 @dataclass
 class FakeDataGoKr:
-    """Answers the four list operations from row lists (real by default).
+    """Answers the five list operations from row lists (real by default).
     `errors[kind]` replaces every answer of that operation; `sequence[kind]`
     is used first, one outcome per call."""
 
     rows: Dict[str, List[dict]] = field(
-        default_factory=lambda: {"list": real_list(), "poi": real_pois(), "trail": real_trail(), "info": real_info()}
+        default_factory=lambda: {
+            "list": real_list(),
+            "poi": real_pois(),
+            "trail": real_trail(),
+            "info": real_info(),
+            "plus": real_plus(),
+        }
     )
     errors: Dict[str, Outcome] = field(default_factory=dict)
     sequence: Dict[str, List[Outcome]] = field(default_factory=dict)
@@ -119,7 +130,7 @@ class FakeDataGoKr:
         page, size = int(query["pageNo"]), int(query["numOfRows"])
         rows = self.rows[kind]
         chunk = rows[(page - 1) * size : page * size]
-        build = ktc_page if kind in ("list", "poi") else kfs_page
+        build = ktc_page if kind in ("list", "poi", "plus") else kfs_page
         return RawResponse(200, build(chunk, page, len(rows)))
 
 

@@ -36,29 +36,29 @@ class FirstRunTest(unittest.TestCase):
             data = read(repo)
         self.assertEqual(list(data), ["schemaVersion", "generatedAt", "sources", "items"])
         self.assertEqual((data["schemaVersion"], data["generatedAt"]), (1, FIRST_RUN_UTC))
-        self.assertEqual(len(data["items"]), 100)
-        self.assertEqual(len({i["id"] for i in data["items"]}), 100)
-        self.assertEqual(sum(1 for i in data["items"] if i["stampSource"] == "override"), 19)
-        self.assertEqual({i["set"] for i in data["items"]}, {"top100"})
-        self.assertEqual([s["id"] for s in data["sources"]], ["ktc", "ktcPoi", "kfsTrail", "kfsMnt"])
+        self.assertEqual(len(data["items"]), 200)
+        self.assertEqual(len({i["id"] for i in data["items"]}), 200)
+        self.assertEqual(sum(1 for i in data["items"] if i["stampSource"] == "override"), 21)
+        self.assertEqual({i["set"] for i in data["items"]}, {"top100", "plus"})
+        self.assertEqual([s["id"] for s in data["sources"]], ["ktc", "ktcPoi", "kfsTrail", "kfsMnt", "ktcPlus"])
         ktc = data["sources"][0]
         self.assertEqual((ktc["count"], ktc["fetchedAt"], ktc["extractedAt"]), (100, FIRST_RUN_UTC, "2026-11-08 06:01:50"))
         self.assertEqual(ktc["url"], "https://www.data.go.kr/data/15125127/openapi.do")
         pocheon = item(data, "m-0000000043")
         self.assertEqual((pocheon["label"], pocheon["stamp"][0]["name"]), ("백운산 (포천)", "백운산 정상"))
         # 주흘산 has a blank 15158915 reason; its 15058662 row is not on the fixture page.
-        self.assertEqual([i["name"] for i in data["items"] if not i["reason"]], ["주흘산"])
+        self.assertEqual([i["name"] for i in data["items"] if i["set"] == "top100" and not i["reason"]], ["주흘산"])
 
     def test_calls_once_per_source_and_reports(self):
         with temp_repo() as repo:
             result = run_collect(repo)
-        self.assertEqual(result.transport.kinds(), ["list", "poi", "trail", "info"])
-        self.assertIn("summary: items=100 invalid=0 overridden=19 joinedTrail=100", result.out)
+        self.assertEqual(result.transport.kinds(), ["list", "poi", "trail", "info", "plus"])
+        self.assertIn("summary: items=100 plus=100 invalid=0 overridden=21 joinedTrail=100", result.out)
         self.assertIn("noPoi=4", result.out)
         self.assertNotIn("poi check m-0000000046", result.out)  # 변산 세봉 = POI 세봉
         self.assertIn("warning: poi check m-0000000081 (천성산)", result.out)
-        self.assertTrue(result.commit_message.startswith("chore(data): update mountains (+100 new"))
-        self.assertIn("✅ mountain-stamp-data 수집\n산 100 · 검증 탈락 0 · 도장 지점 보정 19", result.notice)
+        self.assertTrue(result.commit_message.startswith("chore(data): update mountains (+200 new"))
+        self.assertIn("✅ mountain-stamp-data 수집\n산 100 · 플러스 100 · 검증 탈락 0 · 도장 지점 보정 21", result.notice)
         self.assertIn("⚠ 경고 1", result.notice)
 
     def test_list_order_and_items_sorted_by_name(self):

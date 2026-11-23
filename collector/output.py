@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Mapping, Optional, Sequence
 
-from .config import DATA_PATH, SCHEMA_VERSION
+from .config import DATA_PATH, SCHEMA_VERSION, Source
 
 Document = Dict[str, Any]
 
@@ -22,6 +22,14 @@ class Previous:
     items: Dict[str, Document]
     sources: Dict[str, Document]
     warning: Optional[str]
+
+
+def source_entry(source: Source, count: int, generated_at: str, extracted: Optional[str] = None) -> Document:
+    """One `sources[]` entry; `extractedAt` is the list's own extraction time."""
+    entry: Document = {"id": source.id, "name": source.name, "url": source.page, "count": count, "fetchedAt": generated_at}
+    if extracted:
+        entry["extractedAt"] = extracted
+    return entry
 
 
 def document(generated_at: str, sources: Sequence[Document], items: Sequence[Document]) -> Document:
