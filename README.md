@@ -2,7 +2,7 @@
 
 Android 앱 **정상찍기**(`com.mjhlabs.mountainstampbook`)이 읽는 100대 명산 데이터 저장소입니다.
 GitHub Actions가 주 1번(월요일 04:00 KST 예약, 실제 시작은 보통 몇 시간 늦음) 공공데이터포털 API에서
-산 목록·봉우리 정보·산 설명(+ 100대명산플러스 목록)을 받아 손 보정 파일과 합친 파일 하나를 만들어 이 저장소에 커밋합니다.
+산 목록·봉우리 정보·산 설명(+ 100대명산플러스 목록)을 받아 손 보정 파일과 합친 파일 두 개(아래 "앱이 읽는 파일")를 만들어 이 저장소에 커밋합니다.
 
 이 저장소와 앱은 공식 서비스가 아니며 산림청·한국등산트레킹지원센터 등 어떤 기관이나
 기업의 인증 프로그램과도 관계가 없습니다. 정상 위치는 참고용이며, 현장 안내와 입산통제를 우선하세요.
@@ -23,8 +23,14 @@ GitHub Actions가 주 1번(월요일 04:00 KST 예약, 실제 시작은 보통 �
 ## 앱이 읽는 파일
 
 ```
-https://raw.githubusercontent.com/jinhom6225/mountain-stamp-data/main/data/mountains.json
+https://raw.githubusercontent.com/jinhom6225/mountain-stamp-data/main/data/mountains_v2.json   # 앱 1.1+ (100대 명산 + 플러스)
+https://raw.githubusercontent.com/jinhom6225/mountain-stamp-data/main/data/mountains.json      # 앱 1.0 (100대 명산만)
 ```
+
+- 한 회차에서 두 파일을 같은 `generatedAt`으로 함께 씁니다(앱 plan A29, 2026-11-24).
+  `mountains_v2.json` = 아래 전체 목록(`top100` 뒤에 `plus`). `mountains.json` = 그중 `set: top100` 항목만,
+  `sources[]`에서 `ktcPlus` 항목을 뺀 것 — 이미 설치된 1.0 앱은 플러스 산을 보지 않고 예전과 같은 100곳 파일을 계속 받습니다.
+- 이전 회차 비교·플러스 호출 실패 때 이전 플러스 유지는 `mountains_v2.json`을 읽습니다(없으면 `mountains.json`).
 
 - 템플릿 봉투: `schemaVersion` · `generatedAt`(UTC `…Z`) · `sources[]` · `items[]`.
   성공한 회차마다 `generatedAt`이 새로 바뀝니다(앱의 14일 "오래된 자료" 표시 기준).
@@ -76,7 +82,7 @@ https://raw.githubusercontent.com/jinhom6225/mountain-stamp-data/main/data/mount
 ## 워크플로
 
 - `.github/workflows/collect.yml` — 매주 월요일 04:00 KST(`0 19 * * 0` UTC) + 수동 실행(`force_fail`: 실패 알림 확인용).
-  테스트 → 수집 → `data/`가 바뀌었을 때만 커밋 → Telegram.
+  테스트 → 수집 → `data/`(두 파일)가 바뀌었을 때만 커밋 → Telegram.
 - `.github/workflows/keepalive.yml` — 매주 월요일, 두 워크플로를 다시 켜서 60일 비활성 정지를 막습니다.
 
 ## 필요한 Secret (저장소 Settings → Secrets and variables → Actions)

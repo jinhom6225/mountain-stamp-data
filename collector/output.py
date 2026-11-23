@@ -1,7 +1,15 @@
-"""`data/mountains.json` (research.md §6-2 계약): envelope, previous copy and
-an atomic write. The file is rewritten every successful run so
-`generatedAt` stays fresh for the app's 14-day stale rule; nothing is
-written when a run is aborted."""
+"""The data files (research.md §6-2 계약): envelope, previous copy and
+atomic writes. Two files from one document (app plan A29):
+
+- `data/mountains_v2.json` — the whole list, the 100 mountains then the
+  plus set (app 1.1 reads it);
+- `data/mountains.json` — the 100 mountains only, without the plus
+  source (app 1.0 reads it, so it never sees the plus set).
+
+Both are rewritten every successful run with the same `generatedAt`, so it
+stays fresh for the app's 14-day stale rule; nothing is written when a run
+is aborted. The previous copy is read from the v2 file (it has the plus
+items a failed plus call keeps), else from the old single file."""
 
 from __future__ import annotations
 
@@ -12,7 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Mapping, Optional, Sequence
 
-from .config import DATA_PATH, SCHEMA_VERSION, Source
+from .config import DATA_PATH, DATA_V2_PATH, PLUS, SCHEMA_VERSION, TOP100_SET, Source
 
 Document = Dict[str, Any]
 
@@ -47,8 +55,19 @@ def _by_id(rows: Any, what: str) -> Dict[str, Document]:
     return result
 
 
+def top100_document(data: Mapping[str, Any]) -> Document:
+    """[data] with the 100 mountains only (an item without `set` is one of
+    them) and without the plus list's `sources[]` entry."""
+    plus_ids = {item["id"] for item in data["items"] if item.get("set", TOP100_SET) != TOP100_SET}
+    items = [item for item in data["items"] if item["id"] not in plus_ids]
+    sources = [s for s in data["sources"] if s.get("id") != PLUS.id]
+    return document(data["generatedAt"], sources, items)
+
+
 def load_previous(repo: Path) -> Previous:
-    path = repo / DATA_PATH
+    path = repo / DATA_V2_PATH
+    if not path.exists():
+        path = repo / DATA_PATH
     if not path.exists():
         return Previous({}, {}, None)
     try:
@@ -58,7 +77,7 @@ def load_previous(repo: Path) -> Previous:
         items = _by_id(data.get("items"), "items")
         sources = _by_id(data.get("sources", []), "sources")
     except (OSError, ValueError):
-        return Previous({}, {}, "data/mountains.json unreadable; treated as a first run")
+        return Previous({}, {}, f"data/{path.name} unreadable; treated as a first run")
     return Previous(items, sources, None)
 
 
@@ -82,7 +101,9 @@ def write_text_atomic(path: Path, text: str) -> None:
 
 
 def write(repo: Path, data: Mapping[str, Any]) -> int:
-    """Writes `data/mountains.json`; returns its size in bytes."""
+    """Writes `data/mountains_v2.json` (all of [data]), then
+    `data/mountains.json` (the 100 only); returns the v2 size in bytes."""
     text = dumps(data)
-    write_text_atomic(repo / DATA_PATH, text)
+    write_text_atomic(repo / DATA_V2_PATH, text)
+    write_text_atomic(repo / DATA_PATH, dumps(top100_document(data)))
     return len(text.encode("utf-8"))

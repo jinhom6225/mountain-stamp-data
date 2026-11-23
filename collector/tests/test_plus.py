@@ -27,6 +27,12 @@ PLUS_PAGE = "https://www.data.go.kr/data/15125128/openapi.do"
 
 
 def read(repo: Path) -> dict:
+    """The whole list (`mountains_v2.json`, app 1.1 — plan A29)."""
+    return json.loads((repo / "data" / "mountains_v2.json").read_text(encoding="utf-8"))
+
+
+def read_v1(repo: Path) -> dict:
+    """The 100 mountains only (`mountains.json`, app 1.0 — plan A29)."""
     return json.loads((repo / "data" / "mountains.json").read_text(encoding="utf-8"))
 
 
@@ -102,6 +108,28 @@ class PlusRunTest(unittest.TestCase):
         self.assertEqual((source["id"], source["url"], source["count"]), ("ktcPlus", PLUS_PAGE, 100))
         self.assertEqual((source["fetchedAt"], source["extractedAt"]), (FIRST_RUN_UTC, "2026-11-23 05:52:19"))
         self.assertIn("산 100 · 플러스 100 · 검증 탈락 0", result.notice)
+
+    def test_the_v1_file_keeps_only_the_100(self):
+        # App 1.0 reads mountains.json: no plus item and no plus source.
+        with temp_repo() as repo:
+            run_collect(repo)
+            whole = read(repo)
+            v1 = read_v1(repo)
+        self.assertEqual(v1["items"], of_set(whole, "top100"))
+        self.assertEqual(len(v1["items"]), 100)
+        self.assertEqual([s["id"] for s in v1["sources"]], ["ktc", "ktcPoi", "kfsTrail", "kfsMnt"])
+        self.assertEqual(v1["generatedAt"], whole["generatedAt"])
+
+    def test_failed_plus_still_writes_both_files(self):
+        with temp_repo() as repo:
+            run_collect(repo)
+            before = read_v1(repo)
+            result = run_collect(repo, FakeDataGoKr(errors={"plus": TIMEOUT_504}), now=SECOND_RUN_AT)
+            after_v1 = read_v1(repo)
+            after = read(repo)
+        self.assertEqual(result.code, 0, result.text)
+        self.assertEqual(after_v1["items"], before["items"])
+        self.assertEqual(len(of_set(after, "plus")), 100)
 
     def test_top100_items_are_the_same_with_or_without_plus(self):
         with temp_repo() as repo:

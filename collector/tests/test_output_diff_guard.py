@@ -45,6 +45,66 @@ class OutputTest(unittest.TestCase):
                 self.assertIn("unreadable", previous.warning)
 
 
+PLUS_ITEM = dict(ITEM, id="p-9930000001", set="plus", label="가산", name="가산")
+TOP_ITEM = dict(ITEM, set="top100")
+SOURCES = [{"id": "ktc", "count": 1}, {"id": "kfsMnt", "count": 1}, {"id": "ktcPlus", "count": 1}]
+
+
+def read_json(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+class TwoFilesTest(unittest.TestCase):
+    """App plan A29: `mountains.json` stays the 100 mountains only (what app
+    1.0 reads); `mountains_v2.json` is the whole list with the plus set
+    (app 1.1)."""
+
+    def test_v2_is_the_whole_document_and_v1_the_100_only(self):
+        data = document("2026-11-24T01:00:00Z", SOURCES, [TOP_ITEM, PLUS_ITEM])
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            size = write(repo, data)
+            v2_text = (repo / "data" / "mountains_v2.json").read_text(encoding="utf-8")
+            v1 = read_json(repo / "data" / "mountains.json")
+        self.assertEqual(v2_text, dumps(data))
+        self.assertEqual(size, len(v2_text.encode("utf-8")))
+        self.assertEqual(list(v1), ["schemaVersion", "generatedAt", "sources", "items"])
+        self.assertEqual((v1["schemaVersion"], v1["generatedAt"]), (data["schemaVersion"], "2026-11-24T01:00:00Z"))
+        self.assertEqual(v1["items"], [TOP_ITEM])
+        self.assertEqual([s["id"] for s in v1["sources"]], ["ktc", "kfsMnt"])
+
+    def test_v1_is_byte_stable_and_items_without_a_set_count_as_the_100(self):
+        top_only = document("2026-11-24T01:00:00Z", SOURCES[:2], [ITEM])
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            write(repo, top_only)
+            v1_text = (repo / "data" / "mountains.json").read_text(encoding="utf-8")
+            v2_text = (repo / "data" / "mountains_v2.json").read_text(encoding="utf-8")
+        self.assertEqual(v1_text, dumps(top_only))
+        self.assertEqual(v2_text, v1_text)
+
+    def test_previous_is_read_from_v2_so_plus_items_survive(self):
+        data = document("2026-11-24T01:00:00Z", SOURCES, [TOP_ITEM, PLUS_ITEM])
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            write(repo, data)
+            previous = load_previous(repo)
+        self.assertEqual(set(previous.items), {"m-1", "p-9930000001"})
+        self.assertIn("ktcPlus", previous.sources)
+        self.assertIsNone(previous.warning)
+
+    def test_previous_falls_back_to_the_v1_file(self):
+        # The first run after the split: only the old combined file exists.
+        data = document("2026-11-23T17:45:09Z", SOURCES, [TOP_ITEM, PLUS_ITEM])
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            (repo / "data").mkdir()
+            (repo / "data" / "mountains.json").write_text(dumps(data), encoding="utf-8")
+            previous = load_previous(repo)
+        self.assertEqual(set(previous.items), {"m-1", "p-9930000001"})
+        self.assertIsNone(previous.warning)
+
+
 class DiffTest(unittest.TestCase):
     def test_kinds(self):
         moved = dict(ITEM, id="m-2", stamp=[{"lat": 37.87200, "lng": 127.95649, "name": "정상"}])

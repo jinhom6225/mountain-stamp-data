@@ -121,7 +121,11 @@ KEY_ENV: Final = "DATA_GO_KR_SERVICE_KEY"
 KEY_FILE: Final = Path.home() / ".secrets" / "datagokr" / "service_key"
 
 # Repository layout.
+# App plan A29: app 1.0 reads DATA_PATH (the 100 mountains only, as it
+# always did); app 1.1 reads DATA_V2_PATH (the 100 + the plus set).
 DATA_PATH: Final = Path("data") / "mountains.json"
+DATA_V2_PATH: Final = Path("data") / "mountains_v2.json"
+TOP100_SET: Final = "top100"
 OVERRIDES_PATH: Final = Path("overrides") / "summits.json"
 
 SIDO_SHORT: Final[Mapping[str, str]] = {

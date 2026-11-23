@@ -1,7 +1,8 @@
 name: collect
 
-# Builds data/mountains.json for the 명산수첩 app (mountain_stamp_book
-# research.md §6) once a week, Monday 04:00 KST. GitHub starts scheduled runs
+# Builds data/mountains_v2.json (100 + plus, app 1.1) and data/mountains.json
+# (the 100 only, app 1.0) for the 정상찍기 app (mountain_stamp_book
+# research.md §6, plan A29) once a week, Monday 04:00 KST. GitHub starts scheduled runs
 # late (often 2-4 hours); the mountain list changes rarely, so that is fine.
 # Order: unit tests -> mask the key -> collect -> commit data/ when it
 # changed -> Telegram notice.

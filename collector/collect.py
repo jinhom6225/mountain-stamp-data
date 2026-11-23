@@ -1,6 +1,6 @@
 """One collector run: 100대 명산 list (+ POI, 명산등산로, 산정보, and the
 100대명산플러스 list as the `plus` set) -> checks -> overrides ->
-data/mountains.json.
+data/mountains_v2.json (all) + data/mountains.json (the 100 only, app 1.0).
 
 Usage (from the repository root):
     python3 -m collector.collect [--commit-message-file PATH] [--notice-file PATH]

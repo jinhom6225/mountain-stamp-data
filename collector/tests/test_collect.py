@@ -21,7 +21,8 @@ BAD_KEY = RawResponse(200, real_bytes("kfs_bad_key.xml"))
 
 
 def read(repo: Path) -> dict:
-    return json.loads((repo / "data" / "mountains.json").read_text(encoding="utf-8"))
+    """The whole list with the plus set (`mountains_v2.json`, plan A29)."""
+    return json.loads((repo / "data" / "mountains_v2.json").read_text(encoding="utf-8"))
 
 
 def item(data: dict, item_id: str) -> dict:

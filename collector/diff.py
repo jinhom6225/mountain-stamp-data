@@ -1,4 +1,4 @@
-"""Compare this run's items with the previous `data/mountains.json`."""
+"""Compare this run's items with the previous `data/mountains_v2.json`."""
 
 from __future__ import annotations
 
